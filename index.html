@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>金鹏矿机 - 全球设备预测性维护指挥中心</title>
+<meta name="description" content="金鹏矿机全球重型选矿设备实时监控大屏，基于IIoT的预测性维护指挥中心">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#050a18;--bg-panel:rgba(13,25,48,0.92);--bg-panel-h:rgba(18,38,72,0.95);
+  --bdr:#1a3a5a;--cyan:#00e5ff;--blue:#2979ff;--teal:#00acc1;
+  --red:#ff3d00;--orange:#ff9100;--gold:#ffd740;
+  --t1:#f0f4f8;--t2:#a0c4d8;--t3:#546e7a;
+  --fd:'Orbitron',sans-serif;--fb:'Rajdhani','Noto Sans SC',sans-serif;--fc:'Noto Sans SC',sans-serif;
+  --glow-c:0 0 15px rgba(0,229,255,.4),0 0 40px rgba(0,229,255,.15);
+  --glow-r:0 0 15px rgba(255,61,0,.5),0 0 40px rgba(255,61,0,.2);
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--t1);font-family:var(--fb)}
+
+/* Ambient */
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 20% 50%,rgba(0,100,180,.08) 0%,transparent 60%),
+  radial-gradient(ellipse at 80% 20%,rgba(0,180,220,.06) 0%,transparent 50%),
+  radial-gradient(ellipse at 50% 80%,rgba(0,60,140,.07) 0%,transparent 50%)}
+body::after{content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,20,40,.06) 2px,rgba(0,20,40,.06) 4px)}
+#grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,150,255,.03) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,150,255,.03) 1px,transparent 1px);background-size:60px 60px}
+
+/* Layout */
+#app{position:relative;z-index:1;display:flex;flex-direction:column;width:100%;height:100vh;padding:10px 16px 12px;gap:8px}
+
+/* Header */
+#header{display:flex;align-items:center;justify-content:center;position:relative;padding:8px 0;flex-shrink:0}
+#header::before,#header::after{content:'';position:absolute;top:50%;width:26%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.5}
+#header::before{left:2%}#header::after{right:2%}
+.title-block{text-align:center}
+.title-en{font-family:var(--fd);font-size:10px;letter-spacing:5px;color:var(--t3);text-transform:uppercase;margin-bottom:3px}
+h1{font-family:var(--fc);font-weight:700;font-size:clamp(18px,2.2vw,28px);letter-spacing:6px;
+  background:linear-gradient(90deg,var(--teal),var(--cyan),#80d8ff,var(--cyan),var(--teal));
+  background-size:200% 100%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;animation:shimmer 4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(0,229,255,.3))}
+@keyframes shimmer{0%,100%{background-position:-100% 0}50%{background-position:100% 0}}
+
+/* Status bar */
+#status-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 20px;
+  background:linear-gradient(90deg,transparent,var(--bg-panel),var(--bg-panel),transparent);
+  border-top:1px solid rgba(0,180,255,.12);border-bottom:1px solid rgba(0,180,255,.12);flex-shrink:0;font-size:12px}
+.si{display:flex;align-items:center;gap:6px;color:var(--t2);letter-spacing:1px}
+.sd{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan);animation:pd 2s ease-in-out infinite}
+.sd.red{background:var(--red);box-shadow:0 0 6px var(--red);animation:pdr .6s ease-in-out infinite}
+@keyframes pd{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.7)}}
+@keyframes pdr{0%,100%{opacity:1;transform:scale(1.2)}50%{opacity:.4;transform:scale(.8)}}
+.sv{font-family:var(--fd);color:var(--cyan);font-size:13px;font-weight:700}
+#clock{font-family:var(--fd);font-size:13px;color:var(--cyan);letter-spacing:2px}
+
+/* Content */
+#content{flex:1;display:flex;gap:10px;min-height:0}
+
+/* Panel base */
+.panel{position:relative;background:var(--bg-panel);border:1px solid var(--bdr);border-radius:4px;overflow:hidden;transition:border-color .3s,box-shadow .3s}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.4}
+.corner{position:absolute;width:12px;height:12px;border-color:var(--cyan);border-style:solid;opacity:.5;z-index:2}
+.corner.tl{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.corner.tr{top:-1px;right:-1px;border-width:2px 2px 0 0}
+.corner.bl{bottom:-1px;left:-1px;border-width:0 0 2px 2px}
+.corner.br{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.ptitle{padding:8px 14px 5px;font-family:var(--fc);font-size:12px;font-weight:700;color:var(--t2);letter-spacing:2px;
+  display:flex;align-items:center;gap:6px;border-bottom:1px solid rgba(0,150,255,.1)}
+.ptitle-ico{width:5px;height:5px;background:var(--cyan);clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%)}
+
+/* ===== LEFT: SITE LIST ===== */
+#sidebar-left{width:260px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+#sidebar-left::-webkit-scrollbar{width:3px}
+#sidebar-left::-webkit-scrollbar-thumb{background:rgba(0,229,255,.2);border-radius:2px}
+
+.site-card{padding:10px 14px;cursor:pointer;transition:all .3s}
+.site-card:hover,.site-card.active{background:var(--bg-panel-h);border-color:var(--cyan);box-shadow:var(--glow-c)}
+.site-card.has-warning{border-color:var(--red)!important}
+.site-card.has-warning.active{box-shadow:var(--glow-r)}
+.site-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.site-name{font-family:var(--fc);font-size:13px;font-weight:700;color:var(--t1)}
+.site-country{font-family:var(--fd);font-size:9px;color:var(--t3);letter-spacing:1px;text-transform:uppercase}
+.site-stats{display:flex;gap:12px;font-size:11px;color:var(--t2)}
+.site-stats span{display:flex;align-items:center;gap:4px}
+.site-stats .num{font-family:var(--fd);font-size:13px;font-weight:700;color:var(--cyan)}
+.site-stats .num.warn{color:var(--red)}
+
+/* ===== CENTER: MAP ===== */
+#map-area{flex:1;min-width:0;position:relative}
+#map-chart{width:100%;height:100%}
+
+/* ===== RIGHT: DETAIL PANEL ===== */
+#sidebar-right{width:320px;flex-shrink:0;display:flex;flex-direction:column}
+#detail-panel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#detail-header{padding:10px 14px 8px;border-bottom:1px solid rgba(0,180,255,.12)}
+#detail-site-name{font-family:var(--fc);font-size:16px;font-weight:700;color:var(--cyan);margin-bottom:2px}
+#detail-site-meta{font-size:11px;color:var(--t3);font-family:var(--fd);letter-spacing:1px}
+#detail-list{flex:1;overflow-y:auto;padding:6px 0}
+#detail-list::-webkit-scrollbar{width:3px}
+#detail-list::-webkit-scrollbar-thumb{background:rgba(0,229,255,.2);border-radius:2px}
+
+.device-row{padding:10px 14px;border-bottom:1px solid rgba(0,100,180,.1);transition:background .2s}
+.device-row:hover{background:rgba(0,80,160,.15)}
+.device-row.warning{background:rgba(255,61,0,.08)}
+.dr-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dr-id{font-family:var(--fd);font-size:12px;font-weight:700;color:var(--cyan);letter-spacing:1px}
+.dr-id.warning{color:var(--red)}
+.dr-type{font-family:var(--fc);font-size:12px;color:var(--t2)}
+.dr-badge{font-family:var(--fd);font-size:8px;font-weight:700;padding:2px 8px;border-radius:2px;letter-spacing:1px}
+.dr-badge.normal{background:rgba(0,229,255,.12);color:var(--cyan);border:1px solid rgba(0,229,255,.25)}
+.dr-badge.warning{background:rgba(255,61,0,.15);color:var(--red);border:1px solid rgba(255,61,0,.3);animation:blink .6s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+.dr-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+.dr-m{text-align:center;padding:4px 2px;background:rgba(0,40,80,.3);border-radius:3px}
+.dr-m-label{font-size:9px;color:var(--t3);font-family:var(--fc);margin-bottom:2px}
+.dr-m-val{font-family:var(--fd);font-size:15px;font-weight:700;color:var(--cyan);line-height:1}
+.dr-m-val.warn{color:var(--red)}
+.dr-m-unit{font-size:9px;color:var(--t3)}
+
+/* Empty state */
+.empty-state{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--t3);font-size:13px}
+.empty-state .icon{font-size:36px;opacity:.4}
+
+/* Alert overlay */
+#alert-overlay{position:fixed;top:70px;right:24px;z-index:100;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:360px}
+.alert-toast{padding:10px 16px;background:rgba(255,61,0,.12);border:1px solid var(--red);border-left:3px solid var(--red);
+  border-radius:4px;font-family:var(--fc);font-size:12px;color:var(--red);backdrop-filter:blur(10px);
+  box-shadow:var(--glow-r);animation:tin .4s ease-out;pointer-events:auto}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+
+/* Bottom gauge strip */
+#gauge-strip{height:140px;flex-shrink:0;display:flex;gap:8px}
+.gauge-cell{flex:1;display:flex;flex-direction:column}
+.gauge-box{flex:1;min-height:0}
+</style>
+</head>
+<body>
+<div id="grid-bg"></div>
+<div id="app">
+
+  <!-- HEADER -->
+  <header id="header">
+    <div class="title-block">
+      <div class="title-en">Global Predictive Maintenance Command Center</div>
+      <h1>金鹏矿机 — 全球设备预测性维护指挥中心</h1>
+    </div>
+  </header>
+
+  <!-- STATUS BAR -->
+  <div id="status-bar">
+    <div class="si"><div class="sd" id="conn-dot"></div><span>网关连接</span><span class="sv" id="conn-status">在线</span></div>
+    <div class="si">
+      <span>站点</span><span class="sv" id="site-count">0</span>
+      <span style="margin-left:10px">设备总数</span><span class="sv" id="device-count">0</span>
+      <span style="margin-left:10px">报警</span><span class="sv" id="alert-count" style="color:var(--red)">0</span>
+    </div>
+    <div class="si"><span id="clock">--:--:--</span></div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div id="content">
+
+    <!-- LEFT: Site list -->
+    <div id="sidebar-left"></div>
+
+    <!-- CENTER: Map -->
+    <div class="panel" id="map-area">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div id="map-chart"></div>
+    </div>
+
+    <!-- RIGHT: Detail panel -->
+    <div class="panel" id="sidebar-right">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div id="detail-panel">
+        <div id="detail-header">
+          <div id="detail-site-name">请选择站点</div>
+          <div id="detail-site-meta">点击地图标记或左侧站点查看设备详情</div>
+        </div>
+        <div id="detail-list">
+          <div class="empty-state"><div class="icon">📡</div><span>选择一个站点查看设备列表</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM: Gauge strip -->
+  <div id="gauge-strip"></div>
+
+</div>
+<div id="alert-overlay"></div>
+
+<script>
+// ============================== //
+//  GLOBALS                        //
+// ============================== //
+const API = 'http://localhost:8080/api/devices';
+let mapChart = null;
+let allSites = [];
+let allDevices = [];
+let selectedSiteId = null;
+let gaugeCharts = {};
+let prevStatuses = {};
+
+// ============================== //
+//  CLOCK                          //
+// ============================== //
+function updateClock() {
+  const now = new Date();
+  const p = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent = `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ============================== //
+//  INIT MAP                       //
+// ============================== //
+async function initMap() {
+  const res = await fetch('https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/json/world.json');
+  const worldJson = await res.json();
+  echarts.registerMap('world', worldJson);
+  mapChart = echarts.init(document.getElementById('map-chart'));
+
+  mapChart.setOption({
+    backgroundColor: 'transparent',
+    geo: {
+      map: 'world', roam: true, silent: false, selectedMode: 'single',
+      scaleLimit: { min: 1, max: 5 },
+      top: 30, bottom: 10, left: 30, right: 30,
+      itemStyle: { areaColor: 'rgba(15,30,60,0.8)', borderColor: 'rgba(0,180,255,0.25)', borderWidth: 0.7 },
+      emphasis: { itemStyle: { areaColor: 'rgba(0,150,255,0.35)' }, label: { show: false } },
+      select: { itemStyle: { areaColor: 'rgba(0,229,255,0.25)', borderColor: '#00e5ff', borderWidth: 2 } },
+      regions: [{ name: 'China', itemStyle: { areaColor: 'rgba(0,120,200,0.35)' } }]
+    },
+    series: []
+  });
+
+  // Click on effectScatter points to select site
+  mapChart.on('click', function(params) {
+    if (params.data && params.data.siteId) {
+      selectSite(params.data.siteId);
+    }
+  });
+
+  window.addEventListener('resize', () => { mapChart.resize(); resizeGauges(); });
+}
+
+// ============================== //
+//  SELECT SITE                    //
+// ============================== //
+function selectSite(siteId) {
+  selectedSiteId = siteId;
+  // Highlight in site list
+  document.querySelectorAll('.site-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.siteId === siteId);
+  });
+  updateDetailPanel();
+  updateGaugeStrip();
+}
+
+// ============================== //
+//  UPDATE SITE LIST (left)        //
+// ============================== //
+function updateSiteList() {
+  const container = document.getElementById('sidebar-left');
+  // Build or update cards
+  allSites.forEach(site => {
+    const siteDevices = allDevices.filter(d => d.siteId === site.id);
+    const warnCount = siteDevices.filter(d => d.status === 'warning').length;
+    let card = document.getElementById(`site-${site.id}`);
+
+    if (!card) {
+      card = document.createElement('div');
+      card.id = `site-${site.id}`;
+      card.className = 'panel site-card';
+      card.dataset.siteId = site.id;
+      card.innerHTML = `<div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+        <div class="site-head"><span class="site-name"></span><span class="site-country"></span></div>
+        <div class="site-stats"></div>`;
+      card.addEventListener('click', () => selectSite(site.id));
+      container.appendChild(card);
+    }
+
+    card.querySelector('.site-name').textContent = site.name;
+    card.querySelector('.site-country').textContent = site.country;
+    card.querySelector('.site-stats').innerHTML =
+      `<span>设备 <b class="num">${siteDevices.length}</b></span>
+       <span>报警 <b class="num ${warnCount > 0 ? 'warn' : ''}">${warnCount}</b></span>`;
+    card.classList.toggle('has-warning', warnCount > 0);
+    card.classList.toggle('active', site.id === selectedSiteId);
+  });
+}
+
+// ============================== //
+//  UPDATE DETAIL PANEL (right)    //
+// ============================== //
+function updateDetailPanel() {
+  const site = allSites.find(s => s.id === selectedSiteId);
+  const nameEl = document.getElementById('detail-site-name');
+  const metaEl = document.getElementById('detail-site-meta');
+  const listEl = document.getElementById('detail-list');
+
+  if (!site) {
+    nameEl.textContent = '请选择站点';
+    metaEl.textContent = '点击地图标记或左侧站点查看设备详情';
+    listEl.innerHTML = '<div class="empty-state"><div class="icon">📡</div><span>选择一个站点查看设备列表</span></div>';
+    return;
+  }
+
+  const siteDevices = allDevices.filter(d => d.siteId === site.id);
+  nameEl.textContent = `📍 ${site.name}`;
+  metaEl.textContent = `${site.country} · ${siteDevices.length} 台设备在线`;
+
+  listEl.innerHTML = siteDevices.map(d => {
+    const isWarn = d.status === 'warning';
+    return `<div class="device-row ${isWarn ? 'warning' : ''}">
+      <div class="dr-top">
+        <div>
+          <span class="dr-id ${isWarn ? 'warning' : ''}">${d.id}</span>
+          <span class="dr-type"> · ${d.name}</span>
+        </div>
+        <span class="dr-badge ${d.status}">${isWarn ? '⚠ WARN' : 'NORMAL'}</span>
+      </div>
+      <div class="dr-metrics">
+        <div class="dr-m">
+          <div class="dr-m-label">处理量</div>
+          <div class="dr-m-val">${d.throughput.toFixed(1)}<span class="dr-m-unit"> t/h</span></div>
+        </div>
+        <div class="dr-m">
+          <div class="dr-m-label">温度</div>
+          <div class="dr-m-val ${d.temp > 82 ? 'warn' : ''}">${d.temp.toFixed(1)}<span class="dr-m-unit"> °C</span></div>
+        </div>
+        <div class="dr-m">
+          <div class="dr-m-label">故障评分</div>
+          <div class="dr-m-val ${d.faultScore > 60 ? 'warn' : ''}">${d.faultScore.toFixed(1)}<span class="dr-m-unit"> /100</span></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============================== //
+//  UPDATE MAP                     //
+// ============================== //
+function updateMap() {
+  if (!mapChart) return;
+
+  const normalData = [];
+  const warningData = [];
+
+  allSites.forEach(site => {
+    const siteDevices = allDevices.filter(d => d.siteId === site.id);
+    const warnCount = siteDevices.filter(d => d.status === 'warning').length;
+    const hasWarning = warnCount > 0;
+    const item = {
+      name: `${site.name} (${siteDevices.length}台)`,
+      value: [site.lng, site.lat, siteDevices.length],
+      siteId: site.id,
+      warnCount: warnCount,
+    };
+    if (hasWarning) { warningData.push(item); } else { normalData.push(item); }
+  });
+
+  // Lines from HQ to overseas sites
+  const hqSite = allSites.find(s => s.id === 'jinan');
+  const lines = [];
+  if (hqSite) {
+    allSites.filter(s => s.id !== 'jinan').forEach(s => {
+      const siteDevices = allDevices.filter(d => d.siteId === s.id);
+      const hasWarn = siteDevices.some(d => d.status === 'warning');
+      lines.push({
+        coords: [[hqSite.lng, hqSite.lat], [s.lng, s.lat]],
+        lineStyle: {
+          color: hasWarn ? 'rgba(255,61,0,.3)' : 'rgba(0,229,255,.18)',
+          width: 1, type: 'dashed', curveness: 0.2
+        }
+      });
+    });
+  }
+
+  mapChart.setOption({
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(6,20,50,.95)', borderColor: 'rgba(0,180,255,.3)', borderWidth: 1,
+      textStyle: { color: '#e0f0ff', fontFamily: 'Noto Sans SC', fontSize: 12 },
+      formatter: function(p) {
+        if (p.data && p.data.siteId) {
+          const s = allSites.find(x => x.id === p.data.siteId);
+          const devs = allDevices.filter(d => d.siteId === p.data.siteId);
+          const warns = devs.filter(d => d.status === 'warning').length;
+          return `<b>${s.name}</b><br/>设备: ${devs.length} 台 | 报警: ${warns}<br/><span style="color:#546e7a;font-size:11px">点击查看详情</span>`;
+        }
+        return p.name;
+      }
+    },
+    series: [
+      // Normal site markers
+      {
+        type: 'effectScatter', coordinateSystem: 'geo', data: normalData,
+        symbolSize: function(val) { return 10 + val[2] * 2; },
+        rippleEffect: { brushType: 'stroke', scale: 4, period: 4 },
+        itemStyle: { color: '#00e5ff', shadowBlur: 15, shadowColor: 'rgba(0,229,255,.5)' },
+        zlevel: 5
+      },
+      // Warning site markers
+      {
+        type: 'effectScatter', coordinateSystem: 'geo', data: warningData,
+        symbolSize: function(val) { return 12 + val[2] * 2; },
+        rippleEffect: { brushType: 'fill', scale: 6, period: 1.5 },
+        itemStyle: { color: '#ff3d00', shadowBlur: 20, shadowColor: 'rgba(255,61,0,.7)' },
+        zlevel: 6
+      },
+      // Lines
+      {
+        type: 'lines', coordinateSystem: 'geo', data: lines,
+        effect: { show: true, period: 6, trailLength: 0.4, symbol: 'circle', symbolSize: 3, color: 'rgba(0,229,255,.5)' },
+        lineStyle: { opacity: 0.4 }, zlevel: 3
+      }
+    ]
+  });
+}
+
+// ============================== //
+//  GAUGE STRIP (bottom)           //
+// ============================== //
+function createGaugeOption(value, max, unit, label, isWarn) {
+  const c = isWarn ? '#ff3d00' : '#00e5ff';
+  return {
+    series: [{
+      type: 'gauge', center: ['50%','60%'], radius: '88%',
+      min: 0, max: max, splitNumber: 4,
+      progress: { show: true, width: 8, itemStyle: { color: c } },
+      axisLine: { lineStyle: { width: 8, color: [[1,'rgba(0,60,120,.25)']] } },
+      axisTick: { show: false },
+      splitLine: { distance: -12, length: 6, lineStyle: { color: 'rgba(0,180,255,.3)', width: 1 } },
+      axisLabel: { distance: 6, fontSize: 8, color: '#5a8aaa', fontFamily: 'Orbitron' },
+      pointer: { icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z', length: '50%', width: 5,
+        offsetCenter: [0,'-8%'], itemStyle: { color: c } },
+      anchor: { show: true, size: 8, itemStyle: { borderWidth: 2, borderColor: c, color: 'rgba(0,0,0,.8)' } },
+      title: { show: true, offsetCenter: [0,'-30%'], fontSize: 10, fontFamily: 'Noto Sans SC', color: '#a0c4d8' },
+      detail: { fontSize: 16, fontFamily: 'Orbitron', fontWeight: 700, color: c,
+        offsetCenter: [0,'38%'], formatter: v => v.toFixed(1) + ' ' + unit, valueAnimation: true },
+      data: [{ value: value, name: label }],
+      animationDuration: 800, animationEasingUpdate: 'cubicOut'
+    }]
+  };
+}
+
+function updateGaugeStrip() {
+  const strip = document.getElementById('gauge-strip');
+  const devs = selectedSiteId ? allDevices.filter(d => d.siteId === selectedSiteId) : allDevices.slice(0, 4);
+
+  // Determine what gauges we need
+  const gaugeConfigs = [];
+  devs.forEach(d => {
+    gaugeConfigs.push({ key: d.id + '-temp', value: d.temp, max: 120, unit: '°C', label: d.id + ' 温度', isWarn: d.temp > 82 });
+    gaugeConfigs.push({ key: d.id + '-fault', value: d.faultScore, max: 100, unit: '', label: d.id + ' 故障', isWarn: d.faultScore > 60 });
+  });
+
+  // Limit to 6 gauges for space
+  const visible = gaugeConfigs.slice(0, 6);
+
+  // Check if we need to rebuild
+  const currentKeys = Object.keys(gaugeCharts);
+  const newKeys = visible.map(g => g.key);
+  const needRebuild = currentKeys.length !== newKeys.length || !currentKeys.every((k,i) => k === newKeys[i]);
+
+  if (needRebuild) {
+    // Dispose old
+    currentKeys.forEach(k => { if (gaugeCharts[k]) gaugeCharts[k].dispose(); });
+    gaugeCharts = {};
+    strip.innerHTML = '';
+
+    visible.forEach(g => {
+      const cell = document.createElement('div');
+      cell.className = 'panel gauge-cell';
+      cell.innerHTML = '<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div><div class="gauge-box" id="g-' + g.key + '"></div>';
+      strip.appendChild(cell);
+    });
+
+    // Init after DOM append
+    visible.forEach(g => {
+      const el = document.getElementById('g-' + g.key);
+      if (el) {
+        gaugeCharts[g.key] = echarts.init(el);
+        gaugeCharts[g.key].setOption(createGaugeOption(g.value, g.max, g.unit, g.label, g.isWarn));
+      }
+    });
+  } else {
+    // Just update values
+    visible.forEach(g => {
+      if (gaugeCharts[g.key]) {
+        gaugeCharts[g.key].setOption(createGaugeOption(g.value, g.max, g.unit, g.label, g.isWarn));
+      }
+    });
+  }
+}
+
+function resizeGauges() {
+  Object.values(gaugeCharts).forEach(c => c.resize());
+}
+
+// ============================== //
+//  STATUS BAR                     //
+// ============================== //
+function updateStatusBar() {
+  document.getElementById('site-count').textContent = allSites.length;
+  document.getElementById('device-count').textContent = allDevices.length;
+  document.getElementById('alert-count').textContent = allDevices.filter(d => d.status === 'warning').length;
+}
+
+// ============================== //
+//  ALERT TOASTS                   //
+// ============================== //
+function showAlertToast(d) {
+  const overlay = document.getElementById('alert-overlay');
+  const toast = document.createElement('div');
+  toast.className = 'alert-toast';
+  toast.innerHTML = `⚠ <b>${d.id}</b> ${d.name} — 温度 ${d.temp}°C · 故障评分 ${d.faultScore}`;
+  overlay.prepend(toast);
+  setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateX(30px)'; toast.style.transition = 'all .3s'; setTimeout(() => toast.remove(), 300); }, 4000);
+  while (overlay.children.length > 4) overlay.lastChild.remove();
+}
+
+// ============================== //
+//  DATA POLLING                   //
+// ============================== //
+async function fetchData() {
+  try {
+    const res = await fetch(API);
+    const data = await res.json();
+    allSites = data.sites;
+    allDevices = data.devices;
+
+    document.getElementById('conn-dot').className = 'sd';
+    document.getElementById('conn-status').textContent = '在线';
+
+    updateStatusBar();
+    updateSiteList();
+    updateMap();
+    updateDetailPanel();
+    updateGaugeStrip();
+
+    // Toasts for new warnings
+    allDevices.forEach(d => {
+      if (d.status === 'warning' && prevStatuses[d.id] !== 'warning') showAlertToast(d);
+      prevStatuses[d.id] = d.status;
+    });
+  } catch(e) {
+    document.getElementById('conn-dot').className = 'sd red';
+    document.getElementById('conn-status').textContent = '离线';
+    console.error('Fetch fail:', e);
+  }
+}
+
+// ============================== //
+//  BOOT                           //
+// ============================== //
+async function boot() {
+  await initMap();
+  await fetchData();
+  setInterval(fetchData, 5000);
+}
+boot();
+</script>
+</body>
+</html>
